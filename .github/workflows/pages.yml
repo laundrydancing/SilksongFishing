@@ -1,0 +1,44 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@v5
+      - name: Restore reward image
+        env:
+          REWARD_QR_1: ${{ secrets.REWARD_QR_1 }}
+          REWARD_QR_2: ${{ secrets.REWARD_QR_2 }}
+        run: node scripts/reward.cjs --restore
+      - name: Test and collect site files
+        run: |
+          node test.cjs
+          mkdir -p _site/assets/reward
+          cp index.html style.css app.js data.js save.js share.js _site/
+          cp -R assets/regions assets/wiki assets/*.js assets/*.png assets/*.webp _site/assets/
+          cp assets/reward/reward-qr.jpg _site/assets/reward/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,6 @@
+.ref/
+*.dat
+*.bak*
+*.zip
+node_modules/
+/assets/reward/

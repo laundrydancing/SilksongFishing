@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f5f8fa">
+<meta name="share-site" content="">
+<title>丝之歌钓鱼图鉴 · 悲恸之海</title>
+<link rel="icon" type="image/png" sizes="32x32" href="assets/hornet-favicon.png?v=crest">
+<link rel="stylesheet" href="style.css">
+<script defer src="data.js"></script>
+<script defer src="save.js"></script>
+<script defer src="assets/qrcode.js"></script>
+<script defer src="share.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><nav class="wrap">
+  <div class="brand"><img src="assets/hornet-icon.png?v=crest" alt="">悲恸之海 <span>SEA OF SORROW</span></div>
+  <button data-open="guide"><i data-icon="book"></i>钓鱼指南</button>
+  <button data-open="rewards"><i data-icon="trophy"></i>收集奖励</button>
+  <button data-open="about" aria-label="关于本站"><i data-icon="info"></i><span>关于</span></button>
+</nav></header>
+<main class="wrap">
+  <section class="hero">
+    <h1>丝之歌钓鱼图鉴</h1>
+    <div class="progress">
+      <div>收集进度 <strong id="total">0</strong> / 60 <b id="percent">0%</b></div>
+      <progress max="60" value="0" aria-label="水生虫收集进度"></progress>
+    </div>
+    <div class="actions"><button class="primary" data-open="upload"><i data-icon="upload"></i>导入存档</button>
+      <button data-open="path"><i data-icon="folder"></i>存档位置</button>
+      <button data-open="share" aria-haspopup="dialog" aria-label="分享进度"><i data-icon="share"></i>分享<span>进度</span></button>
+    </div>
+  </section>
+  <div id="notice" role="status"></div>
+  <div id="record" hidden></div>
+  <section class="toolbar" aria-label="筛选水生虫">
+    <div id="tabs"></div>
+    <button id="byArea" data-view="areas" aria-pressed="false"><i data-icon="map"></i>按地区</button>
+    <label class="search"><i data-icon="search"></i><input id="q" type="search" placeholder="搜索名称、编号或钓点" aria-label="搜索名称、编号或钓点"></label>
+    <label class="picker"><select id="region" aria-label="区域"><option value="">全部区域</option></select></label>
+    <label class="picker"><select id="lure" aria-label="鱼饵"><option value="">全部鱼饵</option><option value="standard">普通饵</option><option value="lava">熔岩饵</option><option value="lifeblood">蓝血饵</option></select></label>
+    <label class="picker"><select id="difficulty" aria-label="难度"><option value="">全部难度</option><option>简单</option><option>普通</option><option>困难</option></select></label>
+    <div class="mode"><button aria-label="网格视图" title="网格视图" data-view="grid" aria-pressed="true"><i data-icon="grid"></i></button><button aria-label="列表视图" title="列表视图" data-view="list" aria-pressed="false"><i data-icon="list"></i></button></div>
+  </section>
+  <div id="summary" hidden></div>
+  <div id="areaTools" hidden>
+    <label><input type="checkbox" id="best"> 仅推荐钓点</label>
+    <span id="areaCount"></span>
+    <select id="jump" aria-label="跳转地区"></select>
+  </div>
+  <section id="catalog" aria-label="水生虫图鉴"></section>
+  <footer>
+    <span>非官方玩家工具 · 游戏素材版权归 Team Cherry 所有</span>
+    <div>
+      <button data-open="about">资料来源</button>
+      <button id="reset">清空进度</button>
+      <button data-open="support" aria-haspopup="dialog"><i data-icon="coffee"></i>请制作者喝杯咖啡</button>
+    </div>
+  </footer>
+</main>
+<button id="top" aria-label="回到顶部" hidden><i data-icon="up"></i></button>
+<input type="file" id="file" hidden>
+<dialog aria-labelledby="title"><button id="close" aria-label="关闭"><i data-icon="close"></i></button><div id="panel"></div></dialog>
+<dialog id="atlas" aria-labelledby="atlasTitle"></dialog>
+<div id="drop" hidden>松开以解析存档</div>
+<noscript>请启用 JavaScript 来查看图鉴和解析存档。</noscript>
+</body>
+</html>

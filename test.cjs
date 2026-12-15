@@ -2,10 +2,10 @@ const assert = require('node:assert/strict');
 const {existsSync,readFileSync} = require('node:fs');
 const {createCipheriv} = require('node:crypto');
 const {test} = require('node:test');
-const {FISH,AREA_MAPS,groupFish,CODENAME_MAP,parseSaveBytes} = new Function(
+const {FISH,AREA_MAPS,groupFish,WIKI_CODES,parseSaveBytes,mapCatches} = new Function('aesjs',
   readFileSync('data.js','utf8')+'\n'+readFileSync('save.js','utf8')+
-  '\nreturn {FISH,AREA_MAPS,groupFish,CODENAME_MAP,parseSaveBytes};'
-)();
+  '\nreturn {FISH,AREA_MAPS,groupFish,WIKI_CODES,parseSaveBytes,mapCatches};'
+)(require('./assets/aes.js'));
 const json = data=>Buffer.from(JSON.stringify(data));
 const fixture={playerData:{
   version:'1.1',playTime:7200,hasLavaLure:true,HasLocketLure:false,
@@ -31,7 +31,7 @@ function encrypt(data){
   return Buffer.concat([Buffer.alloc(22),Buffer.from([...prefix,n]),Buffer.from(b64),Buffer.from([11])]);
 }
 test('journal and assets',()=>{
-  const ids=new Set(Object.values(CODENAME_MAP).map(([id])=>id));
+  const ids=new Set(Object.values(WIKI_CODES));
   assert.equal(ids.size,60);
   assert.equal(FISH.length,60);
   FISH.forEach(({n,id,spots},i)=>{
@@ -63,10 +63,41 @@ test('Red Crab is verified as #11 for both inventory and board',()=>{
   for(const status of ['held','deposited']){
     const {entries}=parseSaveBytes(json({playerData}),'user1.dat');
     assert.equal(entries.length,1);
-    assert.equal(entries[0].confidence,'confident');
-    assert.equal(entries[0].status,status);
+    assert.equal(entries[0].bag,1);
+    assert.equal(entries[0].deposited,status==='deposited');
     assert.equal(entries[0].fishId,FISH[10].id);
     playerData.ReelbugsDeposited={savedData:[{Name:'Red Crab',Data:{IsDeposited:true}}]};
+  }
+});
+test('60 save names match Wiki internal names across board and inventory',()=>{
+  const names=[
+    'Spindle','Sea Slug','Prawn Baby','Flit','Sea Crab','Urchin','Cucumber','Hermit Basic','Hermit Pod','Hermit Point',
+    'Red Crab','Blue Prawn','Blue Tock','Deep Jelly','Seahorse','Worm','Kelp Jelly','Jelly','Blue Jelly','Deep Worm',
+    'Grand Jelly','Deep Fly','Moss','Dragonfly','Bone Worm Tiny','Bone Basic','Bone Worm','Rock','Rock Glow','Tar Slug',
+    'Bone Urchin','Sail','Redleaf','Greyrag','Chunky','Wispcroak','Pondskater','Stick Insect','Kite','Servitor',
+    'Gold Spindle','Angel','Cauldron Bug','Shardswimmer','Coralnut','Iceshard','Iceflake','Grand Iceflake','Scuttler','Mucklip',
+    'Mosquito Larva','Swamp Worm','Muckbaby','Goldsack','Mosquito Spit Larva','Gourd','Redwing','White Flit','Long Kite','Cloverleaf'
+  ];
+  const playerData={
+    ReelbugsDeposited:{savedData:Object.keys(WIKI_CODES).map(Name=>({Name,Data:{IsDeposited:true}}))},
+    Collectables:{savedData:names.map((n,i)=>({Name:'Reelbug '+n,Data:{Amount:i+1}}))}
+  };
+  const {entries}=parseSaveBytes(json({playerData}),'test.json');
+  assert.equal(entries.length,60);
+  const progress=mapCatches(entries);
+  for(const f of FISH) assert.deepEqual(progress[f.id],{status:'deposited',bag:f.n},f.name);
+});
+test('deposits affect collection status but never increase the bag count',()=>{
+  for(const deposited of [true,false,undefined]) for(const bag of [0,1,5]){
+    const Name='Reelbug Grand Iceflake';
+    const playerData={
+      ReelbugsDeposited:{savedData:[{Name,Data:{IsDeposited:deposited,HasSeenInRelicBoard:true}}]},
+      Collectables:{savedData:[{Name,Data:{Amount:bag,AmountWhileHidden:9}}]}
+    };
+    const {entries}=parseSaveBytes(json({playerData}),'test.json');
+    const entry=mapCatches(entries).mnemonodite;
+    assert.equal(entry?.bag??0,bag);
+    assert.equal(entry?.status,deposited?'deposited':bag?'held':undefined);
   }
 });
 test('PC save, JSON and restore points',()=>{
@@ -74,11 +105,48 @@ test('PC save, JSON and restore points',()=>{
   for(const bytes of [dat,json(fixture),json({saveGameData:JSON.stringify(fixture)}),json({data:dat.toString('base64')})]){
     const result=parseSaveBytes(bytes,'user1.dat');
     assert.deepEqual(result.entries.map(e=>e.fishId),['spindlefin','cone-hermit','slig',null]);
-    assert.equal(result.entries[2].amount,2);
+    assert.deepEqual(result.entries.map(e=>e.bag),[4,0,2,1]);
+    assert.equal(result.heldCount,7);
+    assert.deepEqual(mapCatches(result.entries),{
+      spindlefin:{status:'deposited',bag:4},
+      'cone-hermit':{status:'deposited',bag:0},
+      slig:{status:'held',bag:2}
+    });
     assert.equal(result.depositedCount,2);
     assert.equal(result.playHours,2);
     assert(result.hasLavaLure&&!result.hasLifebloodLure);
   }
+});
+test('identical stacks both count, even with duplicate board aliases',()=>{
+  const playerData={
+    ReelbugsDeposited:{savedData:['Cone Hermit','Hermit Point'].map(Name=>({Name,Data:{IsDeposited:true}}))},
+    Collectables:{savedData:[3,3].map(Amount=>({Name:'Reelbug Hermit Cone',Data:{Amount}}))}
+  };
+  const {entries}=parseSaveBytes(json({playerData}),'test.json');
+  for(const rows of [entries,entries.slice().reverse()]){
+    assert.deepEqual(mapCatches(rows),{'cone-hermit':{status:'deposited',bag:6}});
+  }
+});
+test('all bag rows survive aliases, overrides and repeated preview edits',()=>{
+  const playerData={
+    Collectables:{savedData:[
+      {Name:'Reelbug Sea Slug',Data:{Amount:2}},
+      {Name:'RB_SEASLUG',Data:{Amount:3}},
+      {Name:'Reelbug Sea Slug',Data:{Amount:2}},
+      {Name:'Reelbug Unknown',Data:{Amount:5}}
+    ]}
+  };
+  const bytes=encrypt({playerData});
+  const {entries,heldCount}=parseSaveBytes(bytes,'user1.dat');
+  assert.equal(heldCount,12);
+  assert.deepEqual(mapCatches(entries),{slig:{status:'held',bag:7}});
+  const unknown=entries.find(row=>!row.fishId);
+  unknown.fishId='slig';
+  for(let i=0;i<2;i++) assert.deepEqual(mapCatches(entries),{slig:{status:'held',bag:12}});
+  unknown.fishId='';
+  assert.equal(mapCatches(entries).slig.bag,7);
+  const corrected=parseSaveBytes(bytes,'user1.dat',{Unknown:'slig'});
+  assert.deepEqual(mapCatches(corrected.entries),{slig:{status:'held',bag:12}});
 });
 test('bad input and empty inventory',()=>{
   for(const bad of [Buffer.alloc(10),Buffer.from('{'),json({}),json({playerData:{}}),encrypt(fixture).subarray(0,50)])assert.throws(()=>parseSaveBytes(bad,'user.dat'));
@@ -124,18 +192,64 @@ test('offline poster icons are identical to the 60 journal PNGs',()=>{
   }
 });
 
-test('fish details and area markup',()=>{
+function mockPage(storage={getItem:()=>null}){
   const elements = new Map();
   const document = {
     querySelector(key) {
-      if(!elements.has(key)) elements.set(key,{value:'',parentElement:{},add(){},addEventListener(){},showModal(){}});
+      if(!elements.has(key)) elements.set(key,{value:'',parentElement:{},add(){},addEventListener(){},showModal(){},setAttribute(){}});
       return elements.get(key);
     },
     querySelectorAll:()=>[],addEventListener(){}
   };
   const source=['data.js','save.js','app.js'].map(file=>readFileSync(file,'utf8')).join('\n');
-  const ui=new Function('document','window','Option','localStorage',source+'\nreturn {detail,openMap,renderGroups,pages};')(document,{},class {},{getItem:()=>null});
-  const html=key=>document.querySelector(key).innerHTML;
+  const ui=new Function('document','window','Option','localStorage',source+'\nreturn {detail,openMap,renderGroups,pages,save,toggle,render,counts,rows:()=>results};')(document,{},class {},storage);
+  return {ui,html:key=>document.querySelector(key).innerHTML,field:key=>document.querySelector(key)};
+}
+test('inventory sorting, hidden zeros, persistence and legacy progress',()=>{
+  let saved=JSON.stringify({slig:'held',spindlefin:'deposited'});
+  const storage={getItem:()=>saved,setItem:(_,value)=>{saved=value;}};
+  const {ui,html,field}=mockPage(storage);
+  assert.match(html('#record'),/背包数量 0 只/);
+  assert.match(html('#record'),/重新导入/);
+  const progress=mapCatches(parseSaveBytes(json(fixture),'test.json').entries);
+  progress.slig.bag=12;
+  assert.deepEqual(ui.counts(progress),{all:3,deposited:2,held:16,manual:0});
+  ui.save(progress);
+  for(const first of [[2,1,3,4,5],[1,2,3,4,5]]){
+    field('#sort').onclick();
+    assert.deepEqual(ui.rows().slice(0,5).map(f=>f.n),first);
+    assert.doesNotMatch(html('#catalog')+ui.renderGroups(),/×0|背包数量 0 只/);
+    assert.equal((html('#catalog').match(/class="quantity"/g)||[]).length,2);
+  }
+  ui.detail('spindlefin');
+  assert.match(html('#panel'),/class="profile".*class="quantity".*×4<\/span>Spindlefin/);
+  assert.doesNotMatch(html('#panel'),/累计钓获|已上交 1 只/);
+  ui.detail('cone-hermit');
+  assert.doesNotMatch(html('#panel'),/class="quantity"/);
+  ui.detail('flinnlin');
+  assert.doesNotMatch(html('#panel'),/累计钓获/);
+  ui.toggle('flinnlin');
+  const reloaded=mockPage(storage);
+  assert.doesNotMatch(reloaded.html('#record'),/累计钓获/);
+  assert.match(reloaded.html('#record'),/背包数量 16 只/);
+  assert.match(reloaded.html('#record'),/手动标记 1 种/);
+  assert.match(reloaded.html('#catalog'),/×12/);
+});
+test('old saved totals migrate to bag quantities without adding deposits or manual marks',()=>{
+  const saved=JSON.stringify({
+    flinnlin:{status:'deposited',amount:6},slig:{status:'held',amount:2},
+    spindlefin:{status:'deposited',amount:1},lydra:{status:'manual',amount:1}
+  });
+  const {ui,html}=mockPage({getItem:()=>saved});
+  assert.match(html('#record'),/背包数量 7 只/);
+  ui.detail('flinnlin');
+  assert.match(html('#panel'),/×5<\/span>Flinnlin/);
+  assert.doesNotMatch(html('#panel'),/累计钓获|已上交 1 只|<p class="tip">[^<]*背包数量/);
+  assert.match(html('#panel'),/抓飞鳞小游戏/);
+  assert.equal((html('#catalog').match(/class="quantity"/g)||[]).length,2);
+});
+test('fish details and area markup',()=>{
+  const {ui,html}=mockPage();
   for(const f of FISH){
     ui.detail(f.id);
     const panel=html('#panel');
@@ -151,6 +265,8 @@ test('fish details and area markup',()=>{
   assert.match(html('#atlas'),/缺口左侧/);
   assert.doesNotMatch(html('#atlas'),/href=/);
   const index=readFileSync('index.html','utf8');
+  assert.match(index,/id="record"[^]*?<section class="toolbar"[^]*?id="sort"[^]*?<\/section>/);
+  assert.doesNotMatch(index,/升序/);
   assert.match(index,/<footer>[^]*?id="reset"[^]*?data-open="support"[^]*?<\/footer>/);
   assert.doesNotMatch(index,/<header>[^]*?data-open="support"[^]*?<\/header>/);
   ui.pages.support();

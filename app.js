@@ -13,6 +13,7 @@ const paths = {
   search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
   grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   list:'M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5',
+  sort:'M4 5h10M4 10h7M4 15h4M18 4v16m-4-4 4 4 4-4',
   pin:'M20 10q0 5-8 12-8-7-8-12a8 8 0 0 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
   check:'M5 12l5 5L20 7',close:'M6 6l12 12M6 18 18 6',up:'M5 12l7-7 7 7M12 5v15'
 };
@@ -47,9 +48,7 @@ const pins={
 const mapNotes={
   纺络湾:'纺络湾在大陆的位置。参加外海活动请找船虫。',
   孵育崖:'孵育崖为一次性活动。乘泅海号抵达后，在上层停船处旁抛竿。',
-  捕捞者木筏:'与孵育崖共用地下海大地图。',
   夏克拉师父洞窟:'红圈为夏克拉任务位置，可据此寻找洞窟内外的水面。',
-  圣堡:'图中为圣堡高层。',
   翠庭:'失落翠庭的渔获可能无法拾取。请优先去忆廊或其他推荐点。'
 };
 function mapImage(area, places, big=false) {
@@ -101,9 +100,9 @@ function renderGroups(){
         const primary=f.spot===f.spots[0];
         const condition=primary?({4:'小游戏',20:'击败生质迪娅后',28:'位置待确认'})[f.n]:'';
         return `<article class="${state?'caught':''}">
-          <button data-fish="${f.id}" data-location="${s}" class="localRow" aria-label="查看${area}的${f.name}详情">
+          <button data-fish="${f.id}" data-location="${s}" class="localRow" aria-label="${detailLabel(f,area+'的')}">
             ${portrait(f)}
-            <span class="localName"><strong>${f.name}</strong> <small>#${number(f)}</small>
+            <span class="localName"><strong>${f.name}</strong> <small>#${number(f)}</small> ${quantity(f)}
             <span class="water">${primary?'<em>推荐</em>':''}${s.split('·')[1]||area} · ${p}%${f.local.length>1?`　+${f.local.length-1} 处`:''}${condition?`（${condition}）`:''}</span></span>
             ${bait(b)}
           </button>
@@ -127,7 +126,18 @@ function storageWarning() {
 }
 try {
   const saved=JSON.parse(localStorage.getItem(key) || '{}');
-  for (const {id} of FISH) if (Object.hasOwn(statusNames,saved[id])) catches[id]=saved[id];
+  for (const {id} of FISH) {
+    const entry=saved[id];
+    const status=typeof entry==='string'?entry:entry?.status;
+    if(typeof status!=='string' || !Object.hasOwn(statusNames,status)) continue;
+    // Older totals included one copy for a deposit. Status-only records have no inventory data.
+    if(status==='manual') catches[id]={status,bag:0};
+    else if(typeof entry==='string' || entry.legacy) catches[id]={status,bag:0,legacy:true};
+    else if(Number.isSafeInteger(entry.bag) && entry.bag>=0) catches[id]={status,bag:entry.bag};
+    else if(Number.isSafeInteger(entry.amount) && entry.amount>0){
+      catches[id]={status,bag:entry.amount-Number(status==='deposited')};
+    }
+  }
 } catch { storageWarning(); }
 
 function save(updated,allowUndo=false) {
@@ -140,20 +150,44 @@ function save(updated,allowUndo=false) {
 function toggle(id) {
   const updated={...catches};
   if(updated[id]) delete updated[id];
-  else updated[id]='manual';
+  else updated[id]={status:'manual',bag:0};
   save(updated,true);
 }
 function counts(data) {
   const values=Object.values(data);
-  return {all:values.length, deposited:values.filter(s=>s==='deposited').length,held:values.filter(s=>s==='held').length};
+  return {
+    all:values.length,
+    deposited:values.filter(e=>e.status==='deposited').length,
+    held:values.reduce((sum,e)=>sum+e.bag,0),
+    manual:values.filter(e=>e.status==='manual').length
+  };
 }
+const amountOf = f => catches[f.id]?.bag ?? 0;
+function detailLabel(f,prefix='') {
+  return `查看${prefix}${f.name}详情`+(amountOf(f)?`，背包数量 ${amountOf(f)} 只`:'');
+}
+function quantity(f) {
+  const amount=amountOf(f);
+  return amount ? `<span class="quantity" title="背包数量 ${amount} 只">×${amount}</span>` : '';
+}
+function catchSummary({bag,deposited}) {
+  return [bag && `背包 ${bag} 只`,deposited && '已上交'].filter(Boolean).join(' · ');
+}
+let sortByAmount=false;
+$('#sort').onclick=()=>{
+  sortByAmount=!sortByAmount;
+  $('#sort').setAttribute('aria-pressed',sortByAmount);
+  render();
+};
 function render() {
-  const {all,deposited,held}=counts(catches);
+  const {all,deposited,held,manual}=counts(catches);
   $('#total').textContent=all;
   $('#percent').textContent=Math.round(all/60*100)+'%';
   $('progress').value=all;
-  $('#record').hidden=!undo&&!all;
-  $('#record').innerHTML=`<span>已上交 ${deposited} 种　背包中 ${held} 种　手动标记 ${all-held-deposited} 种</span>${undo?'<button id="undo">撤销上次更改</button>':''}`;
+  $('#record').hidden=!all&&!undo;
+  $('#record').innerHTML=`<span>已上交 ${deposited} 种</span><span>背包数量 ${held} 只</span><span>手动标记 ${manual} 种</span>
+    ${undo?'<button id="undo">撤销上次更改</button>':''}
+    ${Object.values(catches).some(e=>e.legacy)?'<span>旧版记录缺少背包数量，请重新导入存档。</span>':''}`;
   $('#tabs').innerHTML=[['all','全部',60],['missing','未收集',60-all],['caught','已收集',all]].map(([v,t,n])=>`<button data-filter="${v}" aria-pressed="${filter===v}">${t}<small>${n}</small></button>`).join('');
   const q=$('#q').value.trim().toLowerCase().replace(/^#/,'');
   const region=$('#region').value, lure=$('#lure').value, level=$('#difficulty').value;
@@ -168,18 +202,19 @@ function render() {
       (grouped||!region||region===regionOf(s))&&(!lure||lure===b)&&(nameMatch||s.includes(q)));
     if(matches.length) results.push({...f,spot:matches[0],matches});
   }
+  if(sortByAmount) results.sort((a,b)=>amountOf(b)-amountOf(a) || a.n-b.n);
   $('#summary').hidden=!(q||region||lure||level||!results.length);
   $('#summary').innerHTML=`找到 ${results.length} 种水生虫 <button id="clear">重置筛选</button>`;
   $('#catalog').className=view;
   $('#catalog').innerHTML=(grouped?renderGroups():results.map(f=>{
-    const [place,pct,b]=f.spot, state=catches[f.id];
+    const [place,pct,b]=f.spot, state=catches[f.id]?.status;
     const label=state?'取消收集':'标记收集';
     return `<article class="${state?'caught':''}">
-      <button class="card" data-fish="${f.id}" aria-label="查看${f.name}详情">
+      <button class="card" data-fish="${f.id}" aria-label="${detailLabel(f)}">
         <span class="num">#${number(f)}</span>
         ${view==='grid' && state && state!=='manual'?`<span class="source">${statusNames[state]}</span>`:''}
         <span class="art">${portrait(f)}</span>
-        <strong class="${f.name.length>8?'long':''}">${f.name}</strong>
+        <span class="fishName"><strong class="${f.name.length>8?'long':''}">${f.name}</strong>${quantity(f)}</span>
         <span class="place">${icon('pin')}${view==='grid'?regionOf(place):place}</span>
         <span class="tags">${bait(b)}${difficulty(f.level)}</span>
         ${view==='list'?`<span class="rate">${pct}%</span><span>${statusNames[state]||'未收集'}</span>`:''}
@@ -210,13 +245,13 @@ const hints={
   48:'进入雪灵山核心后，在最下方的水池抛竿。'
 };
 function detail(id,location){
-  const f=FISH_BY_ID.get(id),state=catches[id], [first,next]=levels[f.level];
+  const f=FISH_BY_ID.get(id),state=catches[id]?.status, [first,next]=levels[f.level];
   const selected=f.spots.find(s=>s[0]===location)||results.find(entry=>entry.id===id)?.spot;
   const [bestPlace,probability]=f.spots[0], area=regionOf(bestPlace);
   const currentArea=selected&&regionOf(selected[0]);
   const spots=selected && selected!==f.spots[0] ? [selected,...f.spots.filter(s=>s!==selected)] : f.spots;
   show(`<span class="num">#${number(f)}</span> ${f.name}`,`
-    <div class="profile">${portrait(f)}<div>${f.en}<p>${difficulty(f.level)} 首按 ${first} 秒内 · 后续间隔 ≤ ${next} 秒</p></div></div>
+    <div class="profile">${portrait(f)}<div>${quantity(f)}${f.en}<p>${difficulty(f.level)} 首按 ${first} 秒内 · 后续间隔 ≤ ${next} 秒</p></div></div>
     ${selected&&selected!==f.spots[0]?`<div class="tip">当前钓点　${selected[0]} · ${selected[1]}% · ${lures[selected[2]]} ${AREA_MAPS[currentArea]?`<button data-area="${currentArea}">查看本区地图 ↗</button>`:''}</div>`:''}
     <div class="bestSpot"><div><em>推荐</em> <strong>${bestPlace}</strong> · ${probability}% · ${lures[f.spots[0][2]]}</div><a href="https://www.xiaoheihe.cn/app/bbs/link/014c72f4a048#:~:text=${encodeURIComponent(number(f)+'｜'+f.name)}" target="_blank" rel="noreferrer">查看原帖标注 ↗</a></div>
     ${mapPreview(area,[bestPlace])}
@@ -302,16 +337,16 @@ async function read(file){
     if(current!==request||!dialog.open||!$('#choose'))return;
     const r=parseSaveBytes(bytes,file.name);
     preview=r.entries;
-    const review=preview.filter(e=>e.confidence!=='confident');
+    const review=preview.filter(e=>!e.fishId);
     const fields=[r.slotLabel,r.version,r.playHours!==null?r.playHours.toFixed(1)+' 小时':'',r.completion!==null?'完成度 '+r.completion+'%':''].filter(Boolean);
-    const row=e=>`<label class="mapping"><span>${escapeHTML(e.codename)}${({probable:"（拼写推断）",uncertain:"（别名待核实）",unmapped:"（未知代号）"})[e.confidence]||""} · ${statusNames[e.status]}${e.amount>1?' × '+e.amount:''}</span><select aria-label="对应物种" data-index="${preview.indexOf(e)}"><option value="">忽略</option>${FISH.map(f=>`<option value="${f.id}" ${f.id===e.fishId?'selected':''}>${number(f)} ${f.name}</option>`).join('')}</select></label>`;
+    const row=e=>`<label class="mapping"><span>${escapeHTML(e.codename)}<br><small>${catchSummary(e)}</small></span><select aria-label="对应物种" data-index="${preview.indexOf(e)}"><option value="">忽略</option>${FISH.map(f=>`<option value="${f.id}" ${f.id===e.fishId?'selected':''}>${number(f)} ${f.name}</option>`).join('')}</select></label>`;
     show('存档预览',`<p>${fields.map(escapeHTML).join(' · ')}</p>
       <p>熔岩饵 ${r.hasLavaLure?'已获得':'未获得'}　蓝血饵 ${r.hasLifebloodLure?'已获得':'未获得'}</p>
       <p class="tip" id="count"></p>
       ${r.warnings.map(escapeHTML).join(' ')}
-      ${review.length?'<h3>请核对以下代号</h3><p>部分代号的拼写或别名仅由素材名推断，请对照展示板核实。未知代号默认忽略，可手动指定。</p>'+review.map(row).join(''):''}
-      <details><summary>查看其余对应关系（${preview.length-review.length}）</summary>${preview.filter(e=>!review.includes(e)).map(row).join('')}</details>
-      <p>应用后将替换当前图鉴进度。已上交的物种若同时在背包中，只计入已上交。</p>
+      ${review.length?'<h3>未识别的代号</h3><p>默认忽略，可手动指定对应物种。</p>'+review.map(row).join(''):''}
+      <details><summary>查看已识别的对应关系（${preview.length-review.length}）</summary>${preview.filter(e=>e.fishId).map(row).join('')}</details>
+      <p>背包数量只统计当前存档中随身携带的水生虫。确认导入会替换当前图鉴进度。</p>
       <div class="bottom"><button data-open="upload">重新选择</button><button class="primary" id="apply">确认导入</button></div>`);
     recount();
   }catch(error){
@@ -319,17 +354,18 @@ async function read(file){
     $('#error').textContent=error.message||'读取文件失败，请重试。';
   }
 }
-function mapped(){
-  const out={};
-  for(const {fishId,status} of preview) if(FISH_BY_ID.has(fishId)&&out[fishId]!=='deposited')out[fishId]=status;
-  return out;
-}
 function recount(){
-  const out=mapped(), {all,deposited,held}=counts(out);
-  $('#count').textContent=`共 ${all} 种，已上交 ${deposited} 种，背包中 ${held} 种。新增 ${Object.keys(out).filter(k=>!catches[k]).length} 种，移除 ${Object.keys(catches).filter(k=>!out[k]).length} 种。`;
+  const out=mapCatches(preview), {all,deposited,held}=counts(out);
+  $('#count').textContent=`已收集 ${all} 种，已上交 ${deposited} 种，背包数量 ${held} 只。新增 ${Object.keys(out).filter(k=>!catches[k]).length} 种，移除 ${Object.keys(catches).filter(k=>!out[k]).length} 种。`;
   $('#apply').disabled=!all;
 }
-dialog.addEventListener('close',()=>{request++;preview=null;$('#panel').replaceChildren();});
+dialog.addEventListener('close',()=>{
+  // The previous dialog's close event may arrive after a new import starts.
+  if(dialog.open)return;
+  request++;
+  preview=null;
+  $('#panel').replaceChildren();
+});
 dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
 $('#panel').onchange=e=>{
   if(e.target.matches('[data-index]')){
@@ -366,7 +402,7 @@ document.addEventListener('click',e=>{
     case 'clear': clearFilters();break;
     case 'top': scrollTo(0,0);break;
     case 'choose': $('#file').click();break;
-    case 'apply': save(mapped(),true);dialog.close();clearFilters();break;
+    case 'apply': save(mapCatches(preview),true);dialog.close();clearFilters();break;
     case 'undo': if(undo)save(undo);break;
     case 'reset': pages.reset();break;
     case 'confirmReset': save({},true);dialog.close();clearFilters();break;

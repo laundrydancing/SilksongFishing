@@ -39,7 +39,7 @@ function drawPoster(fish, images, progress, site, date) {
   const start = 313, step = 236, footer = start + Math.ceil(fish.length / 4) * step;
   const height = canvas.height = footer + 264;
   const ctx = canvas.getContext('2d', {alpha:false});
-  const total = fish.filter(f => progress[f.id]).length;
+  const {all:total, deposited, held, manual} = counts(progress);
   const pct = Math.round(total * 100 / fish.length);
   const white = '#f3fcff', mint = '#84f3dc', dim = '#94b5c6';
   const font = '"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif';
@@ -76,6 +76,7 @@ function drawPoster(fish, images, progress, site, date) {
   text('丝之歌钓鱼图鉴',42,130,62,white,700);
   text('已收集  '+total+' / '+fish.length+' 种',46,218,34,white,600);
   text('还差 '+(fish.length-total)+' 种',368,218,28,'#c2e1eb');
+  text('背包数量 '+held+' 只',600,218,28,mint,600);
   text(pct+'%',1034,218,42,mint,700,'right');
   box(46,257,988,13,7,'#ffffff2b');
   if (total) box(46,257,988*total/fish.length,13,7,mint);
@@ -98,6 +99,7 @@ function drawPoster(fish, images, progress, site, date) {
     ctx.restore();
     text(String(f.n).padStart(2,'0'),x+14,y+24,21,caught?'#b6dedf':'#7394a8',600);
     if(caught) {
+      if(progress[f.id].bag) text('×'+progress[f.id].bag,x+14,y+54,23,mint,600);
       box(x+195,y+11,33,33,17,mint);
       ctx.beginPath();
       ctx.moveTo(x+204,y+27);
@@ -118,9 +120,7 @@ function drawPoster(fish, images, progress, site, date) {
     }
   });
 
-  const deposited = fish.filter(f=>progress[f.id]==='deposited').length;
-  const held = fish.filter(f=>progress[f.id]==='held').length;
-  text('已上交 '+deposited+'    背包中 '+held+'    手动标记 '+(total-deposited-held),46,footer+69,31,white,600);
+  text('已上交 '+deposited+' 种    手动标记 '+manual+' 种',46,footer+69,31,white,600);
   text(date+'  ·  悲恸之海钓鱼记录',46,footer+128,27,'#b4d7e3');
   text(site?'扫码打开丝之歌钓鱼图鉴  →':'丝之歌钓鱼图鉴  ·  非官方玩家工具',46,footer+194,28,mint,600);
   if(site) {

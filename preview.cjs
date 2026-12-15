@@ -6,7 +6,7 @@ const mime = {
   html:'text/html', css:'text/css', js:'text/javascript',
   jpg:'image/jpeg', png:'image/png', webp:'image/webp'
 };
-const allowed = /^(?:index\.html|style\.css|(?:app|save|data|share)\.js|assets\/(?:[\w-]+\/)*[\w-]+\.(?:png|webp|jpg)|assets\/(?:qrcode|share-icons)\.js)$/;
+const allowed = /^(?:index\.html|style\.css|(?:app|save|data|share)\.js|assets\/(?:[\w-]+\/)*[\w-]+\.(?:png|webp|jpg)|assets\/(?:aes|qrcode|share-icons)\.js)$/;
 http.createServer((req,res)=>{
   const file=req.url.split('?')[0].slice(1)||'index.html';
   if(!allowed.test(file))return res.writeHead(404).end();

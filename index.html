@@ -9,6 +9,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/hornet-favicon.png?v=crest">
 <link rel="stylesheet" href="style.css">
 <script defer src="data.js"></script>
+<script defer src="assets/aes.js"></script>
 <script defer src="save.js"></script>
 <script defer src="assets/qrcode.js"></script>
 <script defer src="share.js"></script>
@@ -34,7 +35,7 @@
     </div>
   </section>
   <div id="notice" role="status"></div>
-  <div id="record" hidden></div>
+  <div id="record" role="status" hidden></div>
   <section class="toolbar" aria-label="筛选水生虫">
     <div id="tabs"></div>
     <button id="byArea" data-view="areas" aria-pressed="false"><i data-icon="map"></i>按地区</button>
@@ -42,6 +43,7 @@
     <label class="picker"><select id="region" aria-label="区域"><option value="">全部区域</option></select></label>
     <label class="picker"><select id="lure" aria-label="鱼饵"><option value="">全部鱼饵</option><option value="standard">普通饵</option><option value="lava">熔岩饵</option><option value="lifeblood">蓝血饵</option></select></label>
     <label class="picker"><select id="difficulty" aria-label="难度"><option value="">全部难度</option><option>简单</option><option>普通</option><option>困难</option></select></label>
+    <button id="sort" aria-pressed="false" aria-label="背包数量降序" title="按背包数量降序排列，再次点击恢复图鉴顺序"><i data-icon="sort"></i><span>背包数量降序</span></button>
     <div class="mode"><button aria-label="网格视图" title="网格视图" data-view="grid" aria-pressed="true"><i data-icon="grid"></i></button><button aria-label="列表视图" title="列表视图" data-view="list" aria-pressed="false"><i data-icon="list"></i></button></div>
   </section>
   <div id="summary" hidden></div>

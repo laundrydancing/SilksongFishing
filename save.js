@@ -1,233 +1,226 @@
-// Adapted from omarbhl/sea-of-sorrow-fishing, js/app.js and js/data.js.
-// PC save reader only. Does not persist or write any part of the original save.
-const isRecord = x => x !== null && typeof x === "object" && !Array.isArray(x);
-const FISH_BY_ID = new Map(FISH.map(f => [f.id, f]));
-const CODENAME_MAP = {
-  "Spindle": ["spindlefin", "confident"], "Sea Slug": ["slig", "confident"],
-  "Prawn Baby": ["squibble", "confident"], "Flit": ["flinnlin", "confident"],
-  "Sea Crab": ["sea-criggle", "confident"], "Urchin": ["salt-urchin", "confident"],
-  "Cucumber": ["cuegong", "confident"],
-  "Hermit Basic": ["shell-hermit", "probable"],
-  "Hermit Pod": ["pod-hermit", "uncertain"], "Pod Hermit": ["pod-hermit", "uncertain"],
-  "Hermit Point": ["cone-hermit", "confident"],
-  "Hermit Cone": ["cone-hermit", "uncertain"], "Cone Hermit": ["cone-hermit", "uncertain"],
-  "Red Crab": ["red-grendis", "confident"],
-  "Blue Prawn": ["plasmified-squibble", "confident"],
-  "Blue Tock": ["watertokk", "confident"], "Deep Jelly": ["plasmella", "confident"],
-  "Seahorse": ["sorsha", "confident"], "Worm": ["lydra", "confident"],
-  "Kelp Jelly": ["laoma", "confident"], "Jelly": ["sea-gel", "confident"],
-  "Blue Jelly": ["plasmified-gel", "confident"], "Deep Worm": ["plasmamor", "confident"],
-  "Grand Jelly": ["grand-sea-gel", "confident"], "Deep Fly": ["ladys-veil", "confident"],
-  "Moss": ["mosspuggle", "confident"], "Dragonfly": ["pendralin", "confident"],
-  "Bone Worm Tiny": ["chask", "confident"], "Bone Basic": ["marrowmunda", "confident"],
-  "Bone Worm": ["borne", "confident"], "Rock": ["chuttle", "confident"],
-  "Rock Glow": ["gem-chuttle", "confident"], "Tar Slug": ["lavaslig", "confident"],
-  "Bone Urchin": ["skurklin", "confident"], "Sail": ["salornia", "probable"],
-  "Redleaf": ["greyleaf", "confident"], "Greyrag": ["raggle", "confident"],
-  "Chunky": ["squarb", "probable"], "Wispcroak": ["ooglig", "confident"],
-  "Pondskater": ["pondpollo", "confident"], "Stick Insect": ["splinterswim", "confident"],
-  "Kite": ["mandara", "confident"], "Servitor": ["servitor-lis", "confident"],
-  "Gold Spindle": ["gildspindle", "confident"], "Angel": ["engel", "probable"],
-  "Cauldron Bug": ["smelg", "confident"], "Shardswimmer": ["shardfin", "confident"],
-  "Coralnut": ["crust-urchin", "confident"], "Iceshard": ["okara-kara", "confident"],
-  "Iceflake": ["mneminite", "confident"], "Grand Iceflake": ["mnemonodite", "confident"],
-  "Scuttler": ["scutter", "confident"], "Mucklip": ["mucklip", "confident"],
-  "Mosquito Larva": ["squittle", "confident"], "Swamp Worm": ["morg", "confident"],
-  "Muckbaby": ["scradlug", "confident"], "Goldsack": ["golsac", "confident"],
-  "Mosquito Spit Larva": ["spit-squittle", "confident"], "Gourd": ["gorrag", "confident"],
-  "Redwing": ["whitewing", "confident"], "White Flit": ["fleur", "confident"],
-  "Long Kite": ["floonid", "confident"], "Cloverleaf": ["greenleaf", "probable"],
+"use strict";
+
+// Only game data is kept here. All file decoding and counting run locally.
+const FISH_BY_ID = new Map(FISH.map(fish => [fish.id, fish]));
+const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
+
+// Hollow Knight Wiki, Reelbugs/Names in Other Languages, revision 203977.
+// https://hollowknight.wiki/w/Reelbugs/Names_in_Other_Languages
+const WIKI_CODES = {
+  RB_SPINDLE: "spindlefin",
+  RB_SEASLUG: "slig",
+  RB_PRAWNBABY: "squibble",
+  RB_FLIT: "flinnlin",
+  RB_SEA_CRAB: "sea-criggle",
+  RB_URCHIN: "salt-urchin",
+  RB_CUCUMBER: "cuegong",
+  RB_HERMITBASIC: "shell-hermit",
+  RB_HERMITPOD: "pod-hermit",
+  RB_HERMITPOINT: "cone-hermit",
+  RB_RED_CRAB: "red-grendis",
+  RB_BLUEPRAWN: "plasmified-squibble",
+  RB_BLUETOCK: "watertokk",
+  RB_DEEPJELLY: "plasmella",
+  RB_SEAHORSE: "sorsha",
+  RB_WORM: "lydra",
+  RB_KELP_JELLY: "laoma",
+  RB_JELLY: "sea-gel",
+  RB_BLUEJELLY: "plasmified-gel",
+  RB_DEEPWORM: "plasmamor",
+  RB_JELLYGRAND: "grand-sea-gel",
+  RB_DEEPFLY: "ladys-veil",
+  RB_MOSS: "mosspuggle",
+  RB_DRAGONFLY: "pendralin",
+  RB_BONEWORM_TINY: "chask",
+  RB_BONEBASIC: "marrowmunda",
+  RB_BONEWORM: "borne",
+  RB_ROCK: "chuttle",
+  RB_ROCKGLOW: "gem-chuttle",
+  RB_TARSLUG: "lavaslig",
+  RB_BONEURCHIN: "skurklin",
+  RB_SAIL: "salornia",
+  RB_REDLEAF: "greyleaf",
+  RB_GREYRAG: "raggle",
+  RB_CHUNKY: "squarb",
+  RB_WISPCROAK: "ooglig",
+  RB_PONDSKATER: "pondpollo",
+  RB_STICKINSECT: "splinterswim",
+  RB_KITE: "mandara",
+  RB_SERVITOR: "servitor-lis",
+  RB_GOLDSPINDLE: "gildspindle",
+  RB_ANGEL: "engel",
+  RB_CAULDRONBUG: "smelg",
+  RB_SHARDSWIMMER: "shardfin",
+  RB_CORALNUT: "crust-urchin",
+  RB_ICESHARD: "okara-kara",
+  RB_ICEFLAKE: "mneminite",
+  RB_ICEFLAKEGRAND: "mnemonodite",
+  RB_SCUTTLER: "scutter",
+  RB_MUCKLIP: "mucklip",
+  RB_MOSQUITO: "squittle",
+  RB_SWAMPWORM: "morg",
+  RB_MUCKBABY: "scradlug",
+  RB_GOLDSACK: "golsac",
+  RB_MOSQUITO_SPIT: "spit-squittle",
+  RB_GOURD: "gorrag",
+  RB_REDWING: "whitewing",
+  RB_WHITEFLIT: "fleur",
+  RB_LONGKITE: "floonid",
+  RB_CLOVERLEAF: "greenleaf",
 };
 
-const AES = (() => {
-  const exp = new Uint8Array(512), log = new Uint8Array(256);
-  let x = 1;
-  for (let i = 0; i < 255; i++) {
-    exp[i] = x; log[x] = i;
-    x ^= (x << 1) ^ (x & 0x80 ? 0x1b : 0); x &= 0xff;
-    // multiply by generator 3
-    const x2 = ((exp[i] << 1) ^ (exp[i] & 0x80 ? 0x1b : 0)) & 0xff;
-    x = x2 ^ exp[i];
-  }
-  for (let i = 255; i < 512; i++) exp[i] = exp[i - 255];
-  const mul = (a, b) => (a && b ? exp[log[a] + log[b]] : 0);
-  const sbox = new Uint8Array(256), invSbox = new Uint8Array(256);
-  for (let i = 0; i < 256; i++) {
-    const inv = i === 0 ? 0 : exp[255 - log[i]];
-    let s = inv;
-    for (let r = 1; r <= 4; r++) s ^= ((inv << r) | (inv >> (8 - r))) & 0xff;
-    s = (s ^ 0x63) & 0xff;
-    sbox[i] = s; invSbox[s] = i;
-  }
-  const rcon = [1, 2, 4, 8, 16, 32, 64];
-  function expandKey(key) {
-    const w = new Uint8Array(240);
-    w.set(key);
-    for (let i = 8; i < 60; i++) {
-      let t = [w[(i - 1) * 4], w[(i - 1) * 4 + 1], w[(i - 1) * 4 + 2], w[(i - 1) * 4 + 3]];
-      if (i % 8 === 0) {
-        t = [sbox[t[1]] ^ rcon[i / 8 - 1], sbox[t[2]], sbox[t[3]], sbox[t[0]]];
-      } else if (i % 8 === 4) {
-        t = t.map((b) => sbox[b]);
-      }
-      for (let j = 0; j < 4; j++) w[i * 4 + j] = w[(i - 8) * 4 + j] ^ t[j];
-    }
-    return w;
-  }
-  function decryptBlock(block, w) {
-    const s = new Uint8Array(block);
-    const addRound = (round) => {
-      for (let i = 0; i < 16; i++) s[i] ^= w[round * 16 + i];
-    };
-    addRound(14);
-    for (let round = 13; round >= 1; round--) {
-      // InvShiftRows + InvSubBytes
-      const t = new Uint8Array(s);
-      for (let r = 0; r < 4; r++)
-        for (let c = 0; c < 4; c++)
-          s[c * 4 + r] = invSbox[t[((c - r + 4) % 4) * 4 + r]];
-      addRound(round);
-      // InvMixColumns
-      for (let c = 0; c < 4; c++) {
-        const a = s.slice(c * 4, c * 4 + 4);
-        s[c * 4]     = mul(a[0], 14) ^ mul(a[1], 11) ^ mul(a[2], 13) ^ mul(a[3], 9);
-        s[c * 4 + 1] = mul(a[0], 9)  ^ mul(a[1], 14) ^ mul(a[2], 11) ^ mul(a[3], 13);
-        s[c * 4 + 2] = mul(a[0], 13) ^ mul(a[1], 9)  ^ mul(a[2], 14) ^ mul(a[3], 11);
-        s[c * 4 + 3] = mul(a[0], 11) ^ mul(a[1], 13) ^ mul(a[2], 9)  ^ mul(a[3], 14);
-      }
-    }
-    const t = new Uint8Array(s);
-    for (let r = 0; r < 4; r++)
-      for (let c = 0; c < 4; c++)
-        s[c * 4 + r] = invSbox[t[((c - r + 4) % 4) * 4 + r]];
-    addRound(0);
-    return s;
-  }
-  return {
-    decryptEcb(data, keyBytes) {
-      if (data.length % 16 !== 0) throw new Error("bad length");
-      const w = expandKey(keyBytes);
-      const out = new Uint8Array(data.length);
-      for (let i = 0; i < data.length; i += 16) {
-        out.set(decryptBlock(data.slice(i, i + 16), w), i);
-      }
-      const pad = out[out.length - 1];
-      if (pad < 1 || pad > 16 || !out.slice(-pad).every((byte) => byte === pad)) throw new Error("bad padding");
-      return out.slice(0, out.length - pad);
-    },
-  };
-})();
+// The save and the Wiki sometimes use different word order or suffixes.
+const saveNames = {
+  GRANDJELLY: "RB_JELLYGRAND",
+  GRANDICEFLAKE: "RB_ICEFLAKEGRAND",
+  MOSQUITOLARVA: "RB_MOSQUITO",
+  MOSQUITOSPITLARVA: "RB_MOSQUITO_SPIT",
+  PODHERMIT: "RB_HERMITPOD",
+  HERMITCONE: "RB_HERMITPOINT",
+  CONEHERMIT: "RB_HERMITPOINT"
+};
 
-/* ---------- Save import ----------
-   PC save: 22-byte header, 7-bit length, base64 of AES-256-ECB JSON.
-   Fishing state uses internal codenames in ReelbugsDeposited (delivered
-   to Scratch) and Collectables Reelbug entries with Amount > 0 (in bag).
-   Everything happens in this browser. Nothing is uploaded. */
-const SAVE_KEY = "UKu52ePUBwetZ9wNX88o54dnfKRu0T1l";
+function nameKey(text) {
+  return text.toUpperCase().replace(/^RB_/, "").replace(/[_\s]/g, "");
+}
+const fishIds = new Map();
+for (const [code, id] of Object.entries(WIKI_CODES)) fishIds.set(nameKey(code), id);
+for (const [name, code] of Object.entries(saveNames)) fishIds.set(name, WIKI_CODES[code]);
 
-function decryptDat(bytes) {
-  let pos = 22, length = 0, shift = 0;
-  for (;;) {
-    if (pos >= bytes.length) throw new Error("short");
-    const b = bytes[pos++];
-    length |= (b & 0x7f) << shift; shift += 7;
-    if ((b & 0x80) === 0) break;
-    if (shift > 35) throw new Error("header");
-  }
-  const b64 = new TextDecoder("ascii").decode(bytes.slice(pos, pos + length));
-  const encrypted = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-  const key = new TextEncoder().encode(SAVE_KEY);
-  const plain = AES.decryptEcb(encrypted, key);
-  return JSON.parse(new TextDecoder("utf-8").decode(plain));
+// PC .dat stores one length-prefixed Base64 string after the 22-byte header.
+function base64Bytes(text) {
+  return Uint8Array.from(atob(text), ch => ch.charCodeAt(0));
 }
-function unwrapToPlayerData(root) {
-  let current = root;
-  for (let depth = 0; depth < 5; depth++) {
-    if (!current || typeof current !== "object" || Array.isArray(current)) break;
-    if (isRecord(current.playerData)) return current.playerData;
-    if (typeof current.data === "string") {
-      current = decryptDat(Uint8Array.from(atob(current.data), (c) => c.charCodeAt(0)));
-      continue;
-    }
-    if (current.saveGameData !== undefined) {
-      current = typeof current.saveGameData === "string"
-        ? JSON.parse(current.saveGameData) : current.saveGameData;
-      continue;
-    }
-    break;
+
+const utf8 = new TextDecoder("utf-8", {fatal:true});
+function readDat(bytes) {
+  let cursor = 22;
+  let length = 0;
+  for (let factor = 1; factor <= 2 ** 28; factor *= 128) {
+    if (cursor >= bytes.length) break;
+    const octet = bytes[cursor++];
+    length += (octet & 127) * factor;
+    if (octet >= 128) continue;
+    if (!length || cursor + length > bytes.length) break;
+    const payload = base64Bytes(utf8.decode(bytes.subarray(cursor, cursor + length)));
+    const key = new TextEncoder().encode("UKu52ePUBwetZ9wNX88o54dnfKRu0T1l");
+    const cipher = new aesjs.ModeOfOperation.ecb(key);
+    const plain = aesjs.padding.pkcs7.strip(cipher.decrypt(payload));
+    return JSON.parse(utf8.decode(plain));
   }
-  throw new Error("缺少 playerData，请选择丝之歌存档。");
+  throw new Error("存档长度无效。");
 }
-function parseSaveBytes(bytes, fileName, mappingCorrections = {}) {
-  let root;
-  const head = new TextDecoder("utf-8", { fatal: false }).decode(bytes.slice(0, 4096));
-  if (head.trimStart().startsWith("{")) {
-    try { root = JSON.parse(new TextDecoder("utf-8").decode(bytes)); }
-    catch { throw new Error("JSON 格式错误，请确认文件完整。"); }
-  } else {
-    try { root = decryptDat(bytes); }
-    catch {
-      throw new Error("解密失败，请选择丝之歌的 user1.dat 至 user4.dat、还原点或 JSON 文件。");
+
+function readPlayer(bytes) {
+  let node;
+  try {
+    node = bytes[0] === 0
+      ? readDat(bytes)
+      : JSON.parse(utf8.decode(bytes));
+    // Restore points may contain another save or an exported JSON document.
+    for (let depth = 0; depth < 6 && isRecord(node); depth++) {
+      if (isRecord(node.playerData)) return node.playerData;
+      if (node.saveGameData != null) {
+        const nested = node.saveGameData;
+        node = typeof nested === "string" ? JSON.parse(nested) : nested;
+      } else if (typeof node.data === "string") {
+        node = readDat(base64Bytes(node.data));
+      } else break;
+    }
+  } catch {
+    throw new Error("无法解码存档，请检查文件是否完整。");
+  }
+  throw new Error("未找到玩家数据，请选择丝之歌存档或还原点。");
+}
+
+// Produce a separate contribution for EVERY inventory row, including
+// identical rows. The board contributes a flag, never a stack size.
+function* fishingRows(player) {
+  const board = player.ReelbugsDeposited?.savedData;
+  const inventory = player.Collectables?.savedData;
+  if (!Array.isArray(board) && !Array.isArray(inventory)) {
+    throw new Error("存档中未找到展示板或背包数据。");
+  }
+  if (Array.isArray(board)) {
+    for (const item of board) {
+      if (typeof item?.Name === "string" && item.Data?.IsDeposited === true) {
+        yield {name:item.Name, bag:0, deposited:true};
+      }
     }
   }
-  let pd;
-  try { pd = unwrapToPlayerData(root); }
-  catch { throw new Error("无法读取玩家数据，请检查存档或还原点文件。"); }
-  if (!Array.isArray(pd.ReelbugsDeposited?.savedData) && !Array.isArray(pd.Collectables?.savedData)) {
-    throw new Error("找不到展示板或背包数据，请检查是否选择了正确的存档。");
+  if (Array.isArray(inventory)) {
+    for (const item of inventory) {
+      if (typeof item?.Name !== "string" || !/^\s*(Reelbug[\s_]+|RB_)/i.test(item.Name)) continue;
+      const bag = item.Data?.Amount;
+      if (Number.isSafeInteger(bag) && bag > 0) {
+        yield {name:item.Name, bag, deposited:false};
+      }
+    }
   }
+}
+
+function addCatch(tally, row) {
+  tally.bag += row.bag;
+  tally.deposited ||= row.deposited;
+  if (!Number.isSafeInteger(tally.bag)) {
+    throw new Error("背包数量超出有效范围，请检查存档。");
+  }
+}
+
+function importEntries(player, corrections) {
+  const totals = new Map();
+  for (const row of fishingRows(player)) {
+    const codename = row.name.trim().replace(/^Reelbug[\s_]+/i, "");
+    const key = nameKey(codename);
+    if (!key) continue;
+    const corrected = Object.hasOwn(corrections, codename) ? corrections[codename] : null;
+    const fishId = FISH_BY_ID.has(corrected) ? corrected : fishIds.get(key) ?? null;
+    const group = fishId ?? "unknown:" + key;
+    if (!totals.has(group)) totals.set(group, {fishId, codename, bag:0, deposited:false});
+    addCatch(totals.get(group), row);
+  }
+  return [...totals.values()];
+}
+
+// Rebuild from the original amounts on every preview change. Two names
+// assigned to one species contribute both bags but only one board flag.
+function mapCatches(entries) {
+  const totals = new Map();
+  for (const entry of entries) {
+    const id = entry.fishId;
+    if (!FISH_BY_ID.has(id)) continue;
+    if (!totals.has(id)) totals.set(id, {bag:0, deposited:false});
+    addCatch(totals.get(id), entry);
+  }
+  const progress = {};
+  for (const [id, {bag, deposited}] of totals) {
+    progress[id] = {status:deposited ? "deposited" : "held", bag};
+  }
+  return progress;
+}
+
+function parseSaveBytes(bytes, fileName = "", corrections = {}) {
+  const player = readPlayer(bytes);
+  const entries = importEntries(player, corrections);
+  const slot = /user([1-4])/i.exec(fileName)?.[1];
+  const version = typeof player.version === "string" ? player.version : null;
   const warnings = [];
-  const entries = [];
-  const seen = new Set();
-  const push = (codename, status, amount) => {
-    if (seen.has(codename)) return;
-    seen.add(codename);
-    const corrected = Object.hasOwn(mappingCorrections, codename) ? mappingCorrections[codename] : null;
-    const mapped = Object.hasOwn(CODENAME_MAP, codename) ? CODENAME_MAP[codename] : null;
-    entries.push({
-      codename, status, amount,
-      fishId: corrected && FISH_BY_ID.has(corrected) ? corrected : mapped ? mapped[0] : null,
-      confidence: corrected ? "confident" : mapped ? mapped[1] : "unmapped",
-    });
-  };
-  const list = (container) =>
-    container && Array.isArray(container.savedData) ? container.savedData : [];
-  for (const e of list(pd.ReelbugsDeposited)) {
-    if (!isRecord(e) || typeof e.Name !== "string") continue;
-    // Only entries actually deposited count. A save can list a species
-    // here with IsDeposited false (seen on the board, not delivered),
-    // and counting those inflates the total.
-    if (!e.Data || e.Data.IsDeposited !== true) continue;
-    push(e.Name.replace(/^Reelbug\s+/, ""), "deposited", 1);
-  }
-  for (const e of list(pd.Collectables)) {
-    if (!isRecord(e) || typeof e.Name !== "string" || !e.Name.startsWith("Reelbug ")) continue;
-    // Amount is the bag count. Amount 0 means caught before, deposited
-    // or not, but not in the bag now, so it must not tick anything.
-    // AmountWhileHidden is not a bag count and is ignored on purpose.
-    const amount = e.Data && typeof e.Data.Amount === "number" ? e.Data.Amount : 0;
-    if (amount > 0) push(e.Name.replace(/^Reelbug\s+/, ""), "held", amount);
-  }
-  // No name-matching fallback: fish names appear in journals and quest
-  // text, so matching them in the raw file ticks fish never caught.
-  const version = typeof pd.version === "string" ? pd.version : null;
-  if (entries.length === 0) {
-    warnings.push(version && version.startsWith("1.0")
+  if (!entries.length) {
+    warnings.push(version?.startsWith("1.0")
       ? "存档版本早于悲恸之海，未找到钓鱼记录。"
       : "存档中没有已上交或随身携带的水生虫。");
   }
-  const slotMatch = /user(\d)/i.exec(fileName);
   return {
-    slotLabel: slotMatch ? `存档 ${slotMatch[1]} (${fileName})` : fileName,
-    playHours: typeof pd.playTime === "number" ? pd.playTime / 3600 : null,
+    slotLabel:slot ? "存档 " + slot + " (" + fileName + ")" : fileName,
     version,
-    completion: typeof pd.completionPercentage === "number" ? pd.completionPercentage : null,
-    hasLavaLure: pd.hasLavaLure === true,
-    hasLifebloodLure: pd.HasLocketLure === true,
+    playHours:Number.isFinite(player.playTime) ? player.playTime / 3600 : null,
+    completion:Number.isFinite(player.completionPercentage) ? player.completionPercentage : null,
+    hasLavaLure:player.hasLavaLure === true,
+    hasLifebloodLure:player.HasLocketLure === true,
     entries,
-    depositedCount: entries.filter((e) => e.status === "deposited").length,
-    heldCount: entries.filter((e) => e.status === "held").length,
-    warnings,
+    heldCount:entries.reduce((sum, row) => sum + row.bag, 0),
+    depositedCount:entries.filter(row => row.deposited).length,
+    warnings
   };
 }
 

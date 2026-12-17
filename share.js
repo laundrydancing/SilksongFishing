@@ -43,12 +43,12 @@ function drawPoster(fish, images, progress, site, date) {
   const pct = Math.round(total * 100 / fish.length);
   const white = '#f3fcff', mint = '#84f3dc', dim = '#94b5c6';
   const font = '"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif';
-  const text = (value,x,y,size,color,weight=500,align='left',family=font) => {
-    ctx.font = weight+' '+size+'px '+family;
+  const text = (value,x,y,size,color,weight=500,align='left',maxWidth=width) => {
+    ctx.font = weight+' '+size+'px '+font;
     ctx.textAlign = align;
     ctx.textBaseline = 'middle';
     ctx.fillStyle = color;
-    ctx.fillText(value,x,y);
+    ctx.fillText(value,x,y,maxWidth);
   };
   const box = (x,y,w,h,r,color) => {
     ctx.fillStyle = color;
@@ -76,7 +76,6 @@ function drawPoster(fish, images, progress, site, date) {
   text('丝之歌钓鱼图鉴',42,130,62,white,700);
   text('已收集  '+total+' / '+fish.length+' 种',46,218,34,white,600);
   text('还差 '+(fish.length-total)+' 种',368,218,28,'#c2e1eb');
-  text('背包数量 '+held+' 只',600,218,28,mint,600);
   text(pct+'%',1034,218,42,mint,700,'right');
   box(46,257,988,13,7,'#ffffff2b');
   if (total) box(46,257,988*total/fish.length,13,7,mint);
@@ -120,7 +119,8 @@ function drawPoster(fish, images, progress, site, date) {
     }
   });
 
-  text('已上交 '+deposited+' 种    手动标记 '+manual+' 种',46,footer+69,31,white,600);
+  const stats = '已上交 '+deposited+' 种    背包数量 '+held+' 只    手动标记 '+manual+' 种';
+  text(stats,46,footer+69,31,'#fff',600,'left',750);
   text(date+'  ·  悲恸之海钓鱼记录',46,footer+128,27,'#b4d7e3');
   text(site?'扫码打开丝之歌钓鱼图鉴  →':'丝之歌钓鱼图鉴  ·  非官方玩家工具',46,footer+194,28,mint,600);
   if(site) {
